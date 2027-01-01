@@ -45,11 +45,12 @@
   function loadVoices() {
     voices = synth ? synth.getVoices().filter(v => v.lang.startsWith("en")) : [];
     const sel = document.getElementById("voiceSelect");
-    sel.innerHTML = "";
     if (!voices.length) {
-      sel.innerHTML = '<option value="">默认</option>';
+      // 移动端语音列表异步加载，未就绪时保留占位，等 voiceschanged 再填充
+      if (!sel.options.length) sel.innerHTML = '<option value="">默认</option>';
       return;
     }
+    sel.innerHTML = "";
     // 优先展示常见优质发音人
     const prefer = ["Samantha", "Ava", "Daniel", "Karen", "Google US English", "Microsoft Aria"];
     voices.sort((a, b) => {
@@ -69,6 +70,8 @@
 
   function speak(text, rate, btn) {
     if (!synth) { toast("当前浏览器不支持语音合成，请使用 Chrome / Safari / Edge"); return; }
+    // iOS Safari 首次加载 getVoices() 为空，播放时再懒加载一次
+    if (!voices.length) loadVoices();
     synth.cancel();
     if (currentBtn) currentBtn.classList.remove("playing");
     const u = new SpeechSynthesisUtterance(text);
@@ -82,6 +85,8 @@
       u.onend = u.onerror = () => { btn.classList.remove("playing"); if (currentBtn === btn) currentBtn = null; };
     }
     synth.speak(u);
+    // iOS 偶发 cancel 后进入 paused 状态导致无声，兜底恢复
+    if (synth.paused) synth.resume();
   }
   function stopSpeak() { if (synth) synth.cancel(); if (currentBtn) { currentBtn.classList.remove("playing"); currentBtn = null; } }
 
@@ -314,6 +319,7 @@
           style="width:${Math.max(t.core.length, 2) + 1.5}ch"
           maxlength="${t.core.length + 4}"
           spellcheck="false" autocomplete="off" autocapitalize="off"
+          autocorrect="off" enterkeyhint="${i < dict.tokens.length - 1 ? "next" : "done"}"
           aria-label="第 ${i + 1} 个单词，${t.core.length} 个字母"><span class="word-len">${t.core.length}</span>${t.post ? `<span class="punct">${esc(t.post)}</span>` : ""}
       </span>`).join("");
     body.innerHTML = `
@@ -334,7 +340,8 @@
         </div>
       </div>`;
     const inputs = [...body.querySelectorAll(".word-input")];
-    inputs[0].focus();
+    // 手机上不自动聚焦，避免一进题就弹键盘挡住中文提示；桌面端保持自动聚焦
+    if (!window.matchMedia("(pointer: coarse)").matches) inputs[0].focus();
     inputs.forEach((inp, i) => {
       inp.addEventListener("keydown", e => {
         if (e.key === "Enter" || (e.key === " " && inp.value.trim())) {
@@ -420,7 +427,10 @@
     document.getElementById("hintBtn").disabled = true;
     document.getElementById("replayBtn").addEventListener("click", e => speak(s.en, 0.75, e.currentTarget));
     document.getElementById("nextBtn").addEventListener("click", nextQuestion);
-    document.getElementById("nextBtn").focus();
+    // 手机不自动聚焦按钮（防止键盘弹出/页面跳动），桌面保持 Enter 快捷流转
+    if (!window.matchMedia("(pointer: coarse)").matches) document.getElementById("nextBtn").focus();
+    // 判定结果滚动到可视区域（手机键盘可能挡住下方）
+    result.scrollIntoView({ behavior: "smooth", block: "nearest" });
     // 自动朗读正确答案，加深记忆
     speak(s.en, 0.85);
     // 更新进度点
