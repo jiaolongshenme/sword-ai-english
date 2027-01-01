@@ -14,7 +14,7 @@
 
   // ---------- 状态 ----------
   let progress = loadJSON(STORE_KEY, { stars: {}, best: {} }); // stars[levelKey]=0..3, best[levelKey]=正确数
-  let settings = loadJSON(SETTINGS_KEY, { voice: "", rate: 0.9 });
+  let settings = loadJSON(SETTINGS_KEY, { voice: "", rate: 0.9, hideEn: false });
   let view = { page: "map" }; // map | level | result
   let dict = null; // 默写会话状态
 
@@ -184,13 +184,18 @@
   function renderLearn(key) {
     const { level } = allLevels[levelIndex(key)];
     const body = document.getElementById("modeBody");
-    let html = '<div class="learn-list">';
+    let html = `
+      <div class="learn-toolbar">
+        <button class="ghost-btn" id="toggleHideEn">${settings.hideEn ? "👁 显示英文" : "🙈 隐藏英文"}</button>
+        <span class="learn-tip">${settings.hideEn ? "盲听盲背：看中文说英文，点英文区域可临时查看" : "听读跟读：点 🔊 朗读、🐢 慢速"}</span>
+      </div>
+      <div class="learn-list ${settings.hideEn ? "hide-en" : ""}">`;
     level.sentences.forEach((s, i) => {
       html += `
       <div class="sentence-card" id="sc-${i}">
         <div class="idx">${i + 1}</div>
         <div class="texts">
-          <div class="en">${esc(s.en)}</div>
+          <div class="en" title="${settings.hideEn ? "点击显示 / 隐藏英文" : ""}">${esc(s.en)}</div>
           <div class="zh">${esc(s.zh)}</div>
         </div>
         <div class="actions">
@@ -205,6 +210,25 @@
         <button class="big-btn" id="goDict">学完了，去默写闯关 →</button>
       </div>`;
     body.innerHTML = html;
+    const list = body.querySelector(".learn-list");
+    document.getElementById("toggleHideEn").addEventListener("click", function () {
+      settings.hideEn = !settings.hideEn;
+      save();
+      list.classList.toggle("hide-en", settings.hideEn);
+      list.querySelectorAll(".en.revealed").forEach(el => el.classList.remove("revealed"));
+      this.textContent = settings.hideEn ? "👁 显示英文" : "🙈 隐藏英文";
+      body.querySelector(".learn-tip").textContent = settings.hideEn
+        ? "盲听盲背：看中文说英文，点英文区域可临时查看"
+        : "听读跟读：点 🔊 朗读、🐢 慢速";
+      list.querySelectorAll(".sentence-card .en").forEach(el => {
+        el.title = settings.hideEn ? "点击显示 / 隐藏英文" : "";
+      });
+    });
+    list.querySelectorAll(".sentence-card .en").forEach(el => {
+      el.addEventListener("click", () => {
+        if (settings.hideEn) el.classList.toggle("revealed");
+      });
+    });
     body.querySelectorAll(".icon-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const s = level.sentences[+btn.dataset.i];

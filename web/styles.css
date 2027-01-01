@@ -126,6 +126,11 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 80px; }
 }
 
 /* --- 学习模式卡片 --- */
+.learn-toolbar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.learn-tip { font-size: 12px; color: var(--muted); }
 .learn-list { display: flex; flex-direction: column; gap: 12px; }
 .sentence-card {
   background: var(--card); border: 1px solid var(--line);
@@ -141,6 +146,14 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 80px; }
 .sentence-card .texts { flex: 1; min-width: 0; }
 .sentence-card .en { font-size: 16px; line-height: 1.5; }
 .sentence-card .zh { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+/* 隐藏英文：默认打码，点击单句可临时显示 */
+.learn-list.hide-en .sentence-card .en {
+  filter: blur(7px);
+  user-select: none;
+  cursor: pointer;
+  transition: filter .2s;
+}
+.learn-list.hide-en .sentence-card .en.revealed { filter: none; user-select: text; }
 .sentence-card .actions { flex: none; display: flex; gap: 8px; }
 .icon-btn {
   width: 38px; height: 38px; font-size: 16px;
