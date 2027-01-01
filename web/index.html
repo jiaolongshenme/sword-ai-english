@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>英语闯关 · 全栈工程师客户沟通</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" id="brand" title="返回关卡地图">🗡️ 英语闯关</div>
+    <div class="top-stats">
+      <span id="starTotal" class="stat">⭐ 0 / 75</span>
+      <span id="progressText" class="stat">🏁 0 / 25 关</span>
+    </div>
+    <div class="top-controls">
+      <label class="voice-label">发音
+        <select id="voiceSelect" title="选择朗读发音人"></select>
+      </label>
+      <label class="voice-label">语速
+        <select id="rateSelect" title="全局朗读语速">
+          <option value="0.7">慢</option>
+          <option value="0.9" selected>正常</option>
+          <option value="1.1">快</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

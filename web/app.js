@@ -1,0 +1,480 @@
+/* 英语闯关 · 交互逻辑
+ * - 25 关（5 期 × 5 小节），顺序解锁
+ * - 学习模式：逐句朗读 / 慢速朗读
+ * - 默写模式：看中文写英文，逐词比对判分，得星通关
+ * - 进度存 localStorage
+ */
+(function () {
+  "use strict";
+
+  const PHASES = window.PHASES;
+  const STORE_KEY = "sword-english-progress-v1";
+  const SETTINGS_KEY = "sword-english-settings-v1";
+  const PASS_LINE = 0.6; // 60% 句子通过即通关
+
+  // ---------- 状态 ----------
+  let progress = loadJSON(STORE_KEY, { stars: {}, best: {} }); // stars[levelKey]=0..3, best[levelKey]=正确数
+  let settings = loadJSON(SETTINGS_KEY, { voice: "", rate: 0.9 });
+  let view = { page: "map" }; // map | level | result
+  let dict = null; // 默写会话状态
+
+  function loadJSON(key, fallback) {
+    try { return Object.assign({}, fallback, JSON.parse(localStorage.getItem(key) || "{}")); }
+    catch { return fallback; }
+  }
+  function save() {
+    localStorage.setItem(STORE_KEY, JSON.stringify(progress));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }
+
+  const allLevels = [];
+  PHASES.forEach(p => p.levels.forEach(l => allLevels.push({ phase: p, level: l, key: p.id + "-" + l.id })));
+  const TOTAL = allLevels.length;
+
+  function levelIndex(key) { return allLevels.findIndex(x => x.key === key); }
+  function isUnlocked(i) { return i === 0 || (progress.stars[allLevels[i - 1].key] || 0) >= 1; }
+  function starsOf(key) { return progress.stars[key] || 0; }
+  function clearedCount() { return allLevels.filter(x => starsOf(x.key) >= 1).length; }
+  function totalStars() { return allLevels.reduce((s, x) => s + starsOf(x.key), 0); }
+
+  // ---------- 语音 ----------
+  const synth = window.speechSynthesis;
+  let voices = [];
+  let currentBtn = null;
+
+  function loadVoices() {
+    voices = synth ? synth.getVoices().filter(v => v.lang.startsWith("en")) : [];
+    const sel = document.getElementById("voiceSelect");
+    sel.innerHTML = "";
+    if (!voices.length) {
+      sel.innerHTML = '<option value="">默认</option>';
+      return;
+    }
+    // 优先展示常见优质发音人
+    const prefer = ["Samantha", "Ava", "Daniel", "Karen", "Google US English", "Microsoft Aria"];
+    voices.sort((a, b) => {
+      const pa = prefer.findIndex(p => a.name.includes(p));
+      const pb = prefer.findIndex(p => b.name.includes(p));
+      return (pa === -1 ? 99 : pa) - (pb === -1 ? 99 : pb);
+    });
+    voices.forEach(v => {
+      const o = document.createElement("option");
+      o.value = v.name;
+      o.textContent = `${v.name} (${v.lang})`;
+      sel.appendChild(o);
+    });
+    if (settings.voice && voices.some(v => v.name === settings.voice)) sel.value = settings.voice;
+    else { settings.voice = voices[0].name; sel.value = settings.voice; }
+  }
+
+  function speak(text, rate, btn) {
+    if (!synth) { toast("当前浏览器不支持语音合成，请使用 Chrome / Safari / Edge"); return; }
+    synth.cancel();
+    if (currentBtn) currentBtn.classList.remove("playing");
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = rate != null ? rate : settings.rate;
+    const v = voices.find(x => x.name === settings.voice);
+    if (v) u.voice = v;
+    if (btn) {
+      currentBtn = btn;
+      btn.classList.add("playing");
+      u.onend = u.onerror = () => { btn.classList.remove("playing"); if (currentBtn === btn) currentBtn = null; };
+    }
+    synth.speak(u);
+  }
+  function stopSpeak() { if (synth) synth.cancel(); if (currentBtn) { currentBtn.classList.remove("playing"); currentBtn = null; } }
+
+  // ---------- 工具 ----------
+  const $app = document.getElementById("app");
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  let toastTimer = null;
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add("hidden"), 2400);
+  }
+  function starStr(n) { return "★".repeat(n) + "☆".repeat(3 - n); }
+
+  function updateTopStats() {
+    document.getElementById("starTotal").textContent = `⭐ ${totalStars()} / ${TOTAL * 3}`;
+    document.getElementById("progressText").textContent = `🏁 ${clearedCount()} / ${TOTAL} 关`;
+  }
+
+  // ---------- 地图页 ----------
+  function renderMap() {
+    stopSpeak();
+    view = { page: "map" };
+    let html = `
+      <div class="hero">
+        <h1>🗡️ 客户沟通英语 · 通关特训</h1>
+        <p>共 5 期 · 25 关 · 250 句。每关先在「学习」中听读，再到「默写」中看中文写英文。<br>
+        默写正确率 ≥60% 通关（⭐），≥80%（⭐⭐），100%（⭐⭐⭐）。通关解锁下一关。</p>
+      </div>`;
+    PHASES.forEach(p => {
+      const phaseStars = p.levels.reduce((s, l) => s + starsOf(p.id + "-" + l.id), 0);
+      html += `
+      <div class="phase-block">
+        <div class="phase-head">
+          <span class="badge">第 ${p.id} 期</span>
+          <h2>${esc(p.title)}</h2>
+          <span class="phase-stars">⭐ ${phaseStars} / ${p.levels.length * 3}</span>
+        </div>
+        <div class="level-grid">`;
+      p.levels.forEach(l => {
+        const key = p.id + "-" + l.id;
+        const idx = levelIndex(key);
+        const unlocked = isUnlocked(idx);
+        const st = starsOf(key);
+        const cls = !unlocked ? "locked" : st >= 1 ? "cleared" : "";
+        const state = !unlocked ? "通过上一关解锁" : st >= 1 ? `最佳：${progress.best[key] || 0}/10 · 点击重刷` : "未通关 · 点击挑战";
+        html += `
+          <div class="level-card ${cls}" data-key="${key}" ${unlocked ? "" : 'data-locked="1"'}>
+            <div class="lv-num">关卡 ${idx + 1} / ${TOTAL}</div>
+            <div class="lv-title">${esc(l.title)}</div>
+            <div class="lv-stars" style="color:${st ? "var(--star)" : "var(--muted)"}">${starStr(st)}</div>
+            <div class="lv-state">${state}</div>
+          </div>`;
+      });
+      html += `</div></div>`;
+    });
+    $app.innerHTML = html;
+    $app.querySelectorAll(".level-card").forEach(card => {
+      card.addEventListener("click", () => {
+        if (card.dataset.locked) { toast("🔒 先通过上一关才能解锁哦"); return; }
+        openLevel(card.dataset.key, "learn");
+      });
+    });
+    updateTopStats();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- 关卡页 ----------
+  function openLevel(key, mode) {
+    stopSpeak();
+    const idx = levelIndex(key);
+    const { phase, level } = allLevels[idx];
+    view = { page: "level", key, mode };
+    const st = starsOf(key);
+    let html = `
+      <div class="level-top">
+        <button class="back-btn" id="backBtn">← 关卡地图</button>
+        <div>
+          <div class="level-title">第 ${phase.id} 期 · ${esc(level.title)}</div>
+          <div class="level-sub">关卡 ${idx + 1} / ${TOTAL} · 当前 ${starStr(st)} · 本关 10 句</div>
+        </div>
+      </div>
+      <div class="mode-tabs">
+        <button class="mode-tab ${mode === "learn" ? "active" : ""}" id="tabLearn">📖 学习听读</button>
+        <button class="mode-tab ${mode === "dict" ? "active" : ""}" id="tabDict">✍️ 默写闯关</button>
+      </div>
+      <div id="modeBody"></div>`;
+    $app.innerHTML = html;
+    document.getElementById("backBtn").addEventListener("click", renderMap);
+    document.getElementById("tabLearn").addEventListener("click", () => openLevel(key, "learn"));
+    document.getElementById("tabDict").addEventListener("click", () => openLevel(key, "dict"));
+    if (mode === "learn") renderLearn(key); else renderDictStart(key);
+    updateTopStats();
+    window.scrollTo(0, 0);
+  }
+
+  // ----- 学习模式 -----
+  function renderLearn(key) {
+    const { level } = allLevels[levelIndex(key)];
+    const body = document.getElementById("modeBody");
+    let html = '<div class="learn-list">';
+    level.sentences.forEach((s, i) => {
+      html += `
+      <div class="sentence-card" id="sc-${i}">
+        <div class="idx">${i + 1}</div>
+        <div class="texts">
+          <div class="en">${esc(s.en)}</div>
+          <div class="zh">${esc(s.zh)}</div>
+        </div>
+        <div class="actions">
+          <button class="icon-btn" data-act="play" data-i="${i}" title="朗读">🔊</button>
+          <button class="icon-btn" data-act="slow" data-i="${i}" title="慢速朗读">🐢</button>
+        </div>
+      </div>`;
+    });
+    html += `</div>
+      <div class="learn-footer">
+        <button class="ghost-btn" id="playAll" style="margin-right:12px">▶️ 连续播放本关</button>
+        <button class="big-btn" id="goDict">学完了，去默写闯关 →</button>
+      </div>`;
+    body.innerHTML = html;
+    body.querySelectorAll(".icon-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const s = level.sentences[+btn.dataset.i];
+        speak(s.en, btn.dataset.act === "slow" ? 0.6 : settings.rate, btn);
+      });
+    });
+    document.getElementById("goDict").addEventListener("click", () => openLevel(key, "dict"));
+    document.getElementById("playAll").addEventListener("click", function () {
+      if (this.dataset.playing) { stopSpeak(); delete this.dataset.playing; this.textContent = "▶️ 连续播放本关"; return; }
+      this.dataset.playing = "1"; this.textContent = "⏹ 停止播放";
+      const self = this;
+      let i = 0;
+      const next = () => {
+        if (!self.dataset.playing || i >= level.sentences.length) { stopSpeak(); delete self.dataset.playing; self.textContent = "▶️ 连续播放本关"; return; }
+        const card = document.getElementById("sc-" + i);
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+        const u = new SpeechSynthesisUtterance(level.sentences[i].en);
+        u.lang = "en-US"; u.rate = settings.rate;
+        const v = voices.find(x => x.name === settings.voice); if (v) u.voice = v;
+        u.onend = () => { i++; setTimeout(next, 1200); };
+        u.onerror = () => { delete self.dataset.playing; self.textContent = "▶️ 连续播放本关"; };
+        synth.cancel(); synth.speak(u);
+      };
+      next();
+    });
+  }
+
+  // ----- 默写模式 -----
+  // 把句子拆成 [{pre, core, post}]：pre/post 为标点前后缀，core 为需默写的单词
+  function tokenizeSentence(en) {
+    return en.split(/\s+/).filter(Boolean).map(raw => {
+      const m = raw.match(/^([^a-zA-Z0-9]*)([a-zA-Z0-9][a-zA-Z0-9'’-]*)(.*)$/);
+      if (!m) return { pre: "", core: raw, post: "" };
+      return { pre: m[1], core: m[2], post: m[3] };
+    });
+  }
+
+  function renderDictStart(key) {
+    const { level } = allLevels[levelIndex(key)];
+    const body = document.getElementById("modeBody");
+    body.innerHTML = `
+      <div class="result-card">
+        <div class="emoji">✍️</div>
+        <h2>默写闯关规则</h2>
+        <div class="detail">
+          看中文提示，在横线上填出每个单词（横线长度暗示单词长度，标点已给出）。<br>
+          大小写不扣分；Enter / 空格跳到下一空，末空按 Enter 提交。<br>
+          每句可 🔊 听发音、💡 看首字母提示（提示后该句最高判 80%）。<br>
+          填对 ≥90% 的单词算通过；10 句中通过 ≥6 句通关 ⭐ · ≥8 句 ⭐⭐ · 全部 ⭐⭐⭐
+        </div>
+        <div class="result-actions">
+          <button class="big-btn" id="startDict">开始默写（10 句）</button>
+        </div>
+      </div>`;
+    document.getElementById("startDict").addEventListener("click", () => {
+      dict = { key, i: 0, results: [], hinted: false, answered: false, order: shuffle(level.sentences.map((_, i) => i)) };
+      renderDictQuestion();
+    });
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  function renderDictQuestion() {
+    const { level } = allLevels[levelIndex(dict.key)];
+    const s = level.sentences[dict.order[dict.i]];
+    dict.hinted = false; dict.answered = false;
+    dict.tokens = tokenizeSentence(s.en);
+    const body = document.getElementById("modeBody");
+    const dots = level.sentences.map((_, i) => {
+      let cls = "";
+      if (i < dict.i) cls = dict.results[i].pass ? "pass" : "fail";
+      else if (i === dict.i) cls = "current";
+      return `<div class="dict-dot ${cls}"></div>`;
+    }).join("");
+    const blanks = dict.tokens.map((t, i) => `
+      <span class="word-slot">
+        ${t.pre ? `<span class="punct">${esc(t.pre)}</span>` : ""}<input
+          class="word-input" id="w-${i}" data-i="${i}" type="text"
+          style="width:${Math.max(t.core.length, 2) + 1.5}ch"
+          maxlength="${t.core.length + 4}"
+          spellcheck="false" autocomplete="off" autocapitalize="off"
+          aria-label="第 ${i + 1} 个单词，${t.core.length} 个字母"><span class="word-len">${t.core.length}</span>${t.post ? `<span class="punct">${esc(t.post)}</span>` : ""}
+      </span>`).join("");
+    body.innerHTML = `
+      <div class="dict-wrap">
+        <div class="dict-progress">${dots}</div>
+        <div class="dict-card">
+          <div class="dict-step">第 ${dict.i + 1} / ${level.sentences.length} 句 · 看中文，按单词填空（共 ${dict.tokens.length} 个单词）</div>
+          <div class="dict-zh">${esc(s.zh)}</div>
+          <div class="word-line" id="wordLine">${blanks}</div>
+          <div class="dict-buttons">
+            <button class="ghost-btn" id="listenBtn">🔊 听发音</button>
+            <button class="ghost-btn" id="slowBtn">🐢 慢速</button>
+            <button class="ghost-btn" id="hintBtn">💡 首字母提示</button>
+            <button class="ghost-btn" id="skipBtn">🙈 不会，看答案</button>
+            <button class="submit-btn" id="checkBtn">提交 ⏎</button>
+          </div>
+          <div class="dict-result hidden" id="dictResult"></div>
+        </div>
+      </div>`;
+    const inputs = [...body.querySelectorAll(".word-input")];
+    inputs[0].focus();
+    inputs.forEach((inp, i) => {
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter" || (e.key === " " && inp.value.trim())) {
+          e.preventDefault();
+          if (dict.answered) { nextQuestion(); return; }
+          if (i < inputs.length - 1) inputs[i + 1].focus();
+          else judge(s);
+        } else if (e.key === "Backspace" && !inp.value && i > 0) {
+          e.preventDefault();
+          inputs[i - 1].focus();
+        } else if (e.key === "ArrowLeft" && inp.selectionStart === 0 && i > 0) {
+          e.preventDefault(); inputs[i - 1].focus();
+        } else if (e.key === "ArrowRight" && inp.selectionStart === inp.value.length && i < inputs.length - 1) {
+          e.preventDefault(); inputs[i + 1].focus();
+        }
+      });
+      // 输满单词长度自动跳下一空
+      inp.addEventListener("input", () => {
+        const t = dict.tokens[i];
+        if (inp.value.length >= t.core.length && i < inputs.length - 1 && /^[a-zA-Z0-9'’-]+$/.test(inp.value)) {
+          inputs[i + 1].focus();
+        }
+      });
+    });
+    document.getElementById("listenBtn").addEventListener("click", e => speak(s.en, settings.rate, e.currentTarget));
+    document.getElementById("slowBtn").addEventListener("click", e => speak(s.en, 0.6, e.currentTarget));
+    document.getElementById("hintBtn").addEventListener("click", () => {
+      dict.hinted = true;
+      inputs.forEach((inp, i) => {
+        inp.placeholder = dict.tokens[i].core[0];
+        inp.classList.add("hinted");
+      });
+      toast("💡 已显示每个单词的首字母，本句最高判 80%");
+    });
+    document.getElementById("skipBtn").addEventListener("click", () => judge(s, true));
+    document.getElementById("checkBtn").addEventListener("click", () => judge(s));
+  }
+
+  function judge(s, skipped) {
+    if (dict.answered) return;
+    dict.answered = true;
+    const inputs = [...document.querySelectorAll(".word-input")];
+    const norm = w => w.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9'-]/g, "");
+    let okCount = 0;
+    const marks = dict.tokens.map((t, i) => {
+      const val = skipped ? "" : inputs[i].value.trim();
+      const ok = !skipped && norm(val) === norm(t.core);
+      if (ok) okCount++;
+      inputs[i].disabled = true;
+      inputs[i].classList.add(ok ? "w-ok" : "w-bad");
+      return { t, val, ok };
+    });
+    let score = dict.tokens.length ? okCount / dict.tokens.length : 0;
+    if (dict.hinted) score = Math.min(score, 0.8);
+    const pass = score >= 0.9;
+    dict.results.push({ pass, score, s });
+
+    const result = document.getElementById("dictResult");
+    let verdict, cls;
+    if (pass) { verdict = dict.hinted ? "✅ 通过！（用了提示，继续加油）" : "✅ 完美通过！"; cls = "good"; }
+    else if (score >= 0.6) { verdict = `🟡 接近了（${okCount}/${dict.tokens.length} 词正确），红线上是正确答案`; cls = "near"; }
+    else { verdict = `❌ 未通过（${okCount}/${dict.tokens.length} 词正确），对照正确答案再记一遍`; cls = "bad"; }
+
+    // 错词展示：你写的 → 正确单词
+    const wrongHtml = marks.filter(m => !m.ok).map(m =>
+      `<span class="fix-item"><span class="fix-wrong">${esc(m.val || "＿")}</span> → <span class="fix-right">${esc(m.t.core)}</span></span>`
+    ).join("");
+    result.innerHTML = `
+      <div class="verdict ${cls}">${verdict}</div>
+      ${wrongHtml ? `<div class="fix-line">${wrongHtml}</div>` : ""}
+      <div class="answer-line">正确答案：<b>${esc(s.en)}</b></div>
+      <div class="dict-buttons">
+        <button class="ghost-btn" id="replayBtn">🔊 再听一遍</button>
+        <button class="submit-btn" id="nextBtn">${dict.i + 1 >= 10 ? "查看战报 🏁" : "下一句 →"}（⏎）</button>
+      </div>`;
+    result.classList.remove("hidden");
+    if (!pass && !skipped) {
+      const line = document.getElementById("wordLine");
+      line.classList.add("shake"); setTimeout(() => line.classList.remove("shake"), 400);
+    }
+    document.getElementById("checkBtn").disabled = true;
+    document.getElementById("skipBtn").disabled = true;
+    document.getElementById("hintBtn").disabled = true;
+    document.getElementById("replayBtn").addEventListener("click", e => speak(s.en, 0.75, e.currentTarget));
+    document.getElementById("nextBtn").addEventListener("click", nextQuestion);
+    document.getElementById("nextBtn").focus();
+    // 自动朗读正确答案，加深记忆
+    speak(s.en, 0.85);
+    // 更新进度点
+    const dots = document.querySelectorAll(".dict-dot");
+    if (dots[dict.i]) { dots[dict.i].classList.remove("current"); dots[dict.i].classList.add(pass ? "pass" : "fail"); }
+  }
+
+  function nextQuestion() {
+    stopSpeak();
+    dict.i++;
+    const { level } = allLevels[levelIndex(dict.key)];
+    if (dict.i >= level.sentences.length) renderResult();
+    else renderDictQuestion();
+  }
+
+  // ----- 结算 -----
+  function renderResult() {
+    const key = dict.key;
+    const idx = levelIndex(key);
+    const correct = dict.results.filter(r => r.pass).length;
+    const stars = correct >= 10 ? 3 : correct >= 8 ? 2 : correct >= 6 ? 1 : 0;
+    const prevStars = starsOf(key);
+    const improved = stars > prevStars;
+    progress.stars[key] = Math.max(prevStars, stars);
+    progress.best[key] = Math.max(progress.best[key] || 0, correct);
+    save();
+    view = { page: "result" };
+
+    const wrongs = dict.results.filter(r => !r.pass);
+    const hasNext = idx + 1 < TOTAL;
+    const emoji = stars === 3 ? "🏆" : stars >= 1 ? "🎉" : "💪";
+    const title = stars === 3 ? "满分通关！" : stars >= 1 ? "通关成功！" : "差一点点，再来！";
+    let detail = `本关通过 <b style="color:var(--text)">${correct} / 10</b> 句`;
+    if (stars >= 1 && improved) detail += ` · 解锁新成就 ${starStr(stars)}`;
+    if (stars >= 1 && hasNext) detail += `<br>已解锁下一关：${esc(allLevels[idx + 1].level.title)}`;
+    if (stars === 0) detail += `<br>通过 6 句即可通关，先回学习模式听读一遍吧`;
+    if (clearedCount() === TOTAL) detail += `<br>🎓 恭喜！你已通关全部 25 关！`;
+
+    let wrongHtml = "";
+    if (wrongs.length) {
+      wrongHtml = '<div class="wrong-review">' + wrongs.map(r => `
+        <div class="wr-item">
+          <div class="zh">${esc(r.s.zh)}</div>
+          <div class="en">${esc(r.s.en)}</div>
+        </div>`).join("") + "</div>";
+    }
+
+    $app.innerHTML = `
+      <div class="result-card">
+        <div class="emoji">${emoji}</div>
+        <h2>${title}</h2>
+        <div class="result-stars" style="color:var(--star)">${starStr(stars)}</div>
+        <div class="detail">${detail}</div>
+        ${wrongHtml}
+        <div class="result-actions">
+          <button class="ghost-btn" id="rMap">🗺️ 关卡地图</button>
+          <button class="ghost-btn" id="rLearn">📖 复习本关</button>
+          <button class="ghost-btn" id="rRetry">🔁 再默写一次</button>
+          ${stars >= 1 && hasNext ? '<button class="big-btn" id="rNext">下一关 →</button>' : ""}
+        </div>
+      </div>`;
+    document.getElementById("rMap").addEventListener("click", renderMap);
+    document.getElementById("rLearn").addEventListener("click", () => openLevel(key, "learn"));
+    document.getElementById("rRetry").addEventListener("click", () => openLevel(key, "dict"));
+    const nb = document.getElementById("rNext");
+    if (nb) nb.addEventListener("click", () => openLevel(allLevels[idx + 1].key, "learn"));
+    updateTopStats();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- 初始化 ----------
+  document.getElementById("brand").addEventListener("click", renderMap);
+  document.getElementById("rateSelect").value = String(settings.rate);
+  document.getElementById("rateSelect").addEventListener("change", e => { settings.rate = parseFloat(e.target.value); save(); });
+  document.getElementById("voiceSelect").addEventListener("change", e => { settings.voice = e.target.value; save(); speak("Hello! Let's practice English together.", settings.rate); });
+  if (synth) {
+    loadVoices();
+    if (typeof synth.onvoiceschanged !== "undefined") synth.onvoiceschanged = loadVoices;
+  }
+  renderMap();
+})();
