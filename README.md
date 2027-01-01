@@ -15,6 +15,9 @@
 
 ## 🎮 交互闯关网页（推荐日常使用）
 
+> 🌐 **在线使用（无需下载）**：<https://jiaolongshenme.github.io/sword-ai-english/>
+> 手机、平板、电脑浏览器直接打开即可，进度保存在各自浏览器本地。
+
 工程内置一个**通关式学习网页**，把 250 句做成 25 个关卡（5 期 × 5 小节，每关 10 句）：
 
 - 📖 **学习听读**：每句可单独 🔊 朗读 / 🐢 慢速朗读，也可整关连续播放（浏览器自带语音，无需联网）
@@ -29,6 +32,8 @@
 ```bash
 ./scripts/build_web_data.sh
 ```
+
+推送到 GitHub `main` 分支后，GitHub Actions 会自动重新部署在线版本（见 `.github/workflows/deploy-pages.yml`）。
 
 ## 🗓 学习节奏（每期 2 周，全程约 10 周）
 
