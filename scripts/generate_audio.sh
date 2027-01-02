@@ -2,7 +2,7 @@
 # 为英语学习计划生成听读音频（macOS 自带 say + afconvert，无需联网）
 #
 # 用法:
-#   ./scripts/generate_audio.sh          # 生成全部 5 期
+#   ./scripts/generate_audio.sh          # 生成全部 6 期
 #   ./scripts/generate_audio.sh 1        # 只生成第 1 期
 #   VOICE=Daniel RATE=140 ./scripts/generate_audio.sh 1
 #
@@ -28,7 +28,9 @@ declare -a FILES=(
   "phase-3-status-updates.md"
   "phase-4-tech-and-debugging.md"
   "phase-5-demo-and-delivery.md"
+  "phase-6-tech-explanation-and-training.md"
 )
+NUM_PHASES=${#FILES[@]}
 
 if ! command -v say >/dev/null 2>&1; then
   echo "错误: 未找到 say 命令，此脚本仅支持 macOS。" >&2
@@ -88,14 +90,14 @@ generate_phase() {
 
 if [[ $# -ge 1 ]]; then
   for n in "$@"; do
-    if [[ "$n" -lt 1 || "$n" -gt 5 ]]; then
-      echo "错误: 期数必须在 1–5 之间: $n" >&2
+    if [[ "$n" -lt 1 || "$n" -gt "$NUM_PHASES" ]]; then
+      echo "错误: 期数必须在 1–${NUM_PHASES} 之间: $n" >&2
       exit 1
     fi
     generate_phase "$n"
   done
 else
-  for n in 1 2 3 4 5; do
+  for ((n=1; n<=NUM_PHASES; n++)); do
     generate_phase "$n"
   done
 fi

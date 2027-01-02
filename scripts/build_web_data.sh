@@ -1,5 +1,5 @@
 #!/bin/bash
-# 从 5 个 phase markdown 文件中提取句子，生成网页数据 web/data.js
+# 从 6 个 phase markdown 文件中提取句子，生成网页数据 web/data.js
 # 用法: ./scripts/build_web_data.sh
 
 set -euo pipefail
@@ -14,6 +14,7 @@ files=(
   "phase-3-status-updates.md"
   "phase-4-tech-and-debugging.md"
   "phase-5-demo-and-delivery.md"
+  "phase-6-tech-explanation-and-training.md"
 )
 titles=(
   "日常寒暄与会议开场"
@@ -21,13 +22,15 @@ titles=(
   "进度汇报与站会"
   "技术讲解与问题排查"
   "演示验收与交付"
+  "技术讲解与培训"
 )
 
 {
   echo "// 本文件由 scripts/build_web_data.sh 自动生成，请勿手工编辑"
   echo "window.PHASES = ["
-  for i in 0 1 2 3 4; do
-    awk -v phase=$((i+1)) -v ptitle="${titles[$i]}" -v last=$((i==4)) '
+  last_idx=$(( ${#files[@]} - 1 ))
+  for i in "${!files[@]}"; do
+    awk -v phase=$((i+1)) -v ptitle="${titles[$i]}" -v last=$((i==last_idx)) '
       function esc(s) { gsub(/"/, "\\\"", s); return s }
       /^## / {
         sec = $0
@@ -63,8 +66,9 @@ titles=(
 } > "$OUT"
 
 count=$(grep -c '{ en:' "$OUT")
-echo "✅ 已生成 ${OUT} (共 ${count} 句，预期 250 句)"
-if [[ "$count" -ne 250 ]]; then
+expected=$(( ${#files[@]} * 50 ))
+echo "✅ 已生成 ${OUT} (共 ${count} 句，预期 ${expected} 句)"
+if [[ "$count" -ne "$expected" ]]; then
   echo "⚠️ 句子数量不符，请检查 markdown 源文件" >&2
   exit 1
 fi

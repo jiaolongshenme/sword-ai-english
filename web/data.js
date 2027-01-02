@@ -309,5 +309,67 @@ window.PHASES = [
       { en: "We'd love to work together again on the next phase.", zh: "我们很期待下一期继续合作。" },
       { en: "Thanks for your trust and partnership — let's keep in touch!", zh: "感谢你们的信任与合作——保持联系！" }
     ] }
+  ] },
+  { id: 6, title: "技术讲解与培训", levels: [
+    { id: 1, title: "培训开场与目标设定", sentences: [
+      { en: "Thanks for joining today's training session on our new system.", zh: "感谢大家参加今天关于新系统的培训。" },
+      { en: "Today I'll walk you through the core features step by step.", zh: "今天我会一步步带大家过一遍核心功能。" },
+      { en: "By the end of this session, you'll be able to use the system on your own.", zh: "这次培训结束后，大家就能独立使用这个系统了。" },
+      { en: "The session will take about forty minutes, including Q&A at the end.", zh: "这次培训大约四十分钟，最后留有问答时间。" },
+      { en: "Feel free to interrupt me anytime if something isn't clear.", zh: "如果有不清楚的地方，随时打断我。" },
+      { en: "Let me first give you a quick overview of what we'll cover.", zh: "我先快速介绍一下今天要讲的内容。" },
+      { en: "No technical background is needed — I'll keep everything beginner-friendly.", zh: "不需要技术背景，我会讲得对新手友好。" },
+      { en: "I'll share my screen so everyone can follow along.", zh: "我共享一下屏幕，方便大家跟着看。" },
+      { en: "Please follow along on your own device if you have one handy.", zh: "如果手边有设备，大家可以跟着一起操作。" },
+      { en: "I'll also send you the recording and slides afterwards for reference.", zh: "结束后我还会把录屏和课件发给大家参考。" }
+    ] },
+    { id: 2, title: "系统架构与原理讲解", sentences: [
+      { en: "Let me start with the big picture before we dive into the details.", zh: "在深入细节之前，我先讲一下整体框架。" },
+      { en: "The system consists of three main parts: the app, the server, and the database.", zh: "系统由三大部分组成：应用、服务器和数据库。" },
+      { en: "Here's a simple diagram showing how data flows through the system.", zh: "这张简图展示了数据在系统中的流转过程。" },
+      { en: "When a user clicks a button, a request is sent to the server.", zh: "用户点击按钮时，会向服务器发送一个请求。" },
+      { en: "The server processes the request and returns the result to the screen.", zh: "服务器处理请求，然后把结果返回到页面上。" },
+      { en: "Think of it like a restaurant: you order, the kitchen cooks, and the waiter serves.", zh: "可以把它想象成餐厅：你点单、后厨做菜、服务员上菜。" },
+      { en: "We separate the modules so each part can be updated independently.", zh: "我们把模块拆开，这样每个部分都能独立更新。" },
+      { en: "All sensitive data is encrypted, both in transit and at rest.", zh: "所有敏感数据都会加密，传输中和存储时都是。" },
+      { en: "The design follows industry best practices, so it's reliable and maintainable.", zh: "设计遵循行业最佳实践，所以可靠且易于维护。" },
+      { en: "Let me pause here — does the overall picture make sense so far?", zh: "我先停一下——到目前为止整体思路清楚吗？" }
+    ] },
+    { id: 3, title: "功能演示与上手实操", sentences: [
+      { en: "Now let's do a hands-on walkthrough of the main workflow.", zh: "现在我们动手把主流程完整走一遍。" },
+      { en: "First, log in with the test account I've prepared for you.", zh: "首先，用我为大家准备的测试账号登录。" },
+      { en: "Click the button in the top-right corner to create a new item.", zh: "点击右上角的按钮新建一条记录。" },
+      { en: "Fill in the required fields marked with an asterisk.", zh: "填写带星号的必填字段。" },
+      { en: "Once you submit, you'll see a confirmation message right away.", zh: "提交之后，你会立刻看到一条确认提示。" },
+      { en: "Now try it yourself — I'll stay on the line while you practice.", zh: "现在大家自己试试，练习的时候我会一直在线。" },
+      { en: "Take your time; there's no rush, and mistakes are totally fine.", zh: "慢慢来，不着急，出错完全没关系。" },
+      { en: "If you get stuck, just share your screen and I'll guide you through it.", zh: "如果卡住了，共享一下屏幕，我带你操作。" },
+      { en: "Great job — you've just completed your first end-to-end operation.", zh: "做得好，大家刚刚完成了第一次完整的端到端操作。" },
+      { en: "Let's repeat that once more so the steps really stick.", zh: "我们再来一遍，把这些步骤真正记牢。" }
+    ] },
+    { id: 4, title: "互动答疑与理解确认", sentences: [
+      { en: "Are there any questions before we move on to the next part?", zh: "进入下一部分之前，大家有什么问题吗？" },
+      { en: "That's a great question — let me address it right now.", zh: "这个问题问得好，我马上解答。" },
+      { en: "Let me rephrase that in a simpler way.", zh: "我用更简单的方式再讲一遍。" },
+      { en: "Could you tell me which part is still confusing?", zh: "能告诉我哪个地方还比较困惑吗？" },
+      { en: "Let's check your understanding with a quick example.", zh: "我们用一个小例子来检验一下理解程度。" },
+      { en: "What would you do if you wanted to export this report?", zh: "如果想导出这份报表，你会怎么操作？" },
+      { en: "Exactly right — you've got the key idea.", zh: "完全正确，你已经抓住要点了。" },
+      { en: "Almost — just remember to save before you switch pages.", zh: "差不多了，只要记住切换页面前先保存。" },
+      { en: "There are no silly questions, so please ask away.", zh: "没有愚蠢的问题，大家尽管问。" },
+      { en: "If a question needs a deeper answer, I'll follow up with you after the session.", zh: "如果问题需要更深入的解答，我会在培训后单独跟进。" }
+    ] },
+    { id: 5, title: "培训收尾与后续支持", sentences: [
+      { en: "Let's quickly recap the three key points from today.", zh: "我们快速回顾一下今天的三个要点。" },
+      { en: "You now know how to log in, create items, and export reports.", zh: "大家现在已经会登录、新建记录和导出报表了。" },
+      { en: "I'll send you a one-page cheat sheet with all the steps.", zh: "我会发给大家一页速查表，包含所有操作步骤。" },
+      { en: "The user guide is available in the help center anytime you need it.", zh: "需要的时候，随时可以在帮助中心查看用户手册。" },
+      { en: "Practice makes perfect — try using the system in your daily work this week.", zh: "熟能生巧，这周试着在日常工作中用起来。" },
+      { en: "For any issues, reach out to our support channel and we'll respond within a day.", zh: "遇到任何问题，联系我们的支持渠道，我们会在一天内回复。" },
+      { en: "We can schedule a follow-up session next week to go deeper.", zh: "我们可以下周再安排一次进阶培训。" },
+      { en: "Could you fill out this short feedback form so we can improve future sessions?", zh: "能填一下这份简短的反馈表吗？帮助我们改进后续培训。" },
+      { en: "Thanks for your time and active participation today.", zh: "感谢大家今天的时间和积极参与。" },
+      { en: "You're all set — I'm confident you'll master the system quickly.", zh: "大家已经准备就绪，我相信你们很快就能熟练掌握这个系统。" }
+    ] }
   ] }
 ];

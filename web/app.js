@@ -1,5 +1,5 @@
 /* 英语闯关 · 交互逻辑
- * - 25 关（5 期 × 5 小节），顺序解锁
+ * - 关卡数随数据自动生成（每期 5 小节），顺序解锁
  * - 学习模式：逐句朗读 / 慢速朗读
  * - 默写模式：看中文写英文，逐词比对判分，得星通关
  * - 进度存 localStorage
@@ -115,7 +115,7 @@
     let html = `
       <div class="hero">
         <h1>🗡️ 客户沟通英语 · 通关特训</h1>
-        <p>共 5 期 · 25 关 · 250 句。每关先在「学习」中听读，再到「默写」中看中文写英文。<br>
+        <p>共 ${PHASES.length} 期 · ${TOTAL} 关 · ${TOTAL * 10} 句。每关先在「学习」中听读，再到「默写」中看中文写英文。<br>
         默写正确率 ≥60% 通关（⭐），≥80%（⭐⭐），100%（⭐⭐⭐）。通关解锁下一关。</p>
       </div>`;
     PHASES.forEach(p => {
@@ -467,7 +467,7 @@
     if (stars >= 1 && improved) detail += ` · 解锁新成就 ${starStr(stars)}`;
     if (stars >= 1 && hasNext) detail += `<br>已解锁下一关：${esc(allLevels[idx + 1].level.title)}`;
     if (stars === 0) detail += `<br>通过 6 句即可通关，先回学习模式听读一遍吧`;
-    if (clearedCount() === TOTAL) detail += `<br>🎓 恭喜！你已通关全部 25 关！`;
+    if (clearedCount() === TOTAL) detail += `<br>🎓 恭喜！你已通关全部 ${TOTAL} 关！`;
 
     let wrongHtml = "";
     if (wrongs.length) {
