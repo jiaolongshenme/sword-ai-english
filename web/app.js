@@ -220,6 +220,29 @@
   }
 
   // ---------- 关卡页 ----------
+  // 上一关/下一关导航（受解锁规则约束）
+  function levelNavHtml(idx) {
+    const prevOk = idx > 0 && isUnlocked(idx - 1);
+    const nextOk = idx + 1 < TOTAL && isUnlocked(idx + 1);
+    const prevTitle = idx > 0 ? allLevels[idx - 1].level.title : "";
+    const nextTitle = idx + 1 < TOTAL ? allLevels[idx + 1].level.title : "";
+    return `
+      <div class="level-nav">
+        <button class="ghost-btn nav-btn" id="prevLevel" ${prevOk ? "" : "disabled"} title="${prevOk ? esc(prevTitle) : idx === 0 ? "已是第一关" : "先通过上一关解锁"}">← 上一关</button>
+        <span class="nav-pos">${idx + 1} / ${TOTAL}</span>
+        <button class="ghost-btn nav-btn" id="nextLevel" ${nextOk ? "" : "disabled"} title="${nextOk ? esc(nextTitle) : idx + 1 >= TOTAL ? "已是最后一关" : "通过本关后解锁"}">下一关 →</button>
+      </div>`;
+  }
+  function bindLevelNav(idx) {
+    const prev = document.getElementById("prevLevel");
+    const next = document.getElementById("nextLevel");
+    if (prev && idx > 0) prev.addEventListener("click", () => { if (isUnlocked(idx - 1)) openLevel(allLevels[idx - 1].key, "learn"); });
+    if (next && idx + 1 < TOTAL) next.addEventListener("click", () => {
+      if (isUnlocked(idx + 1)) openLevel(allLevels[idx + 1].key, "learn");
+      else toast("🔒 先通过本关才能解锁下一关哦");
+    });
+  }
+
   function openLevel(key, mode) {
     stopSpeak();
     const idx = levelIndex(key);
@@ -238,11 +261,13 @@
         <button class="mode-tab ${mode === "learn" ? "active" : ""}" id="tabLearn">📖 学习听读</button>
         <button class="mode-tab ${mode === "dict" ? "active" : ""}" id="tabDict">✍️ 默写闯关</button>
       </div>
+      ${levelNavHtml(idx)}
       <div id="modeBody"></div>`;
     $app.innerHTML = html;
     document.getElementById("backBtn").addEventListener("click", renderMap);
     document.getElementById("tabLearn").addEventListener("click", () => openLevel(key, "learn"));
     document.getElementById("tabDict").addEventListener("click", () => openLevel(key, "dict"));
+    bindLevelNav(idx);
     if (mode === "learn") renderLearn(key); else renderDictStart(key);
     updateTopStats();
     window.scrollTo(0, 0);
@@ -563,6 +588,19 @@
     updateTopStats();
     window.scrollTo(0, 0);
   }
+
+  // 键盘 ←/→ 在关卡页切换上一关/下一关（输入时不触发）
+  document.addEventListener("keydown", e => {
+    if (view.page !== "level") return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const idx = levelIndex(view.key);
+    if (idx < 0) return;
+    if (e.key === "ArrowRight" && idx + 1 < TOTAL && isUnlocked(idx + 1)) {
+      openLevel(allLevels[idx + 1].key, "learn");
+    } else if (e.key === "ArrowLeft" && idx > 0 && isUnlocked(idx - 1)) {
+      openLevel(allLevels[idx - 1].key, "learn");
+    }
+  });
 
   // ---------- 初始化 ----------
   document.getElementById("brand").addEventListener("click", renderHome);
