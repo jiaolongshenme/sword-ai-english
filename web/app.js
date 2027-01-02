@@ -1,21 +1,27 @@
 /* 英语闯关 · 交互逻辑
- * - 关卡数随数据自动生成（每期 5 小节），顺序解锁
+ * - 双大类：客户沟通（顺序解锁）/ 技术培训（全部关卡开放）
  * - 学习模式：逐句朗读 / 慢速朗读
  * - 默写模式：看中文写英文，逐词比对判分，得星通关
- * - 进度存 localStorage
+ * - 进度存 localStorage（各大类独立）
  */
 (function () {
   "use strict";
 
-  const PHASES = window.PHASES;
+  const CATEGORIES = window.CATEGORIES;
   const STORE_KEY = "sword-english-progress-v1";
   const SETTINGS_KEY = "sword-english-settings-v1";
   const PASS_LINE = 0.6; // 60% 句子通过即通关
 
   // ---------- 状态 ----------
-  let progress = loadJSON(STORE_KEY, { stars: {}, best: {} }); // stars[levelKey]=0..3, best[levelKey]=正确数
-  let settings = loadJSON(SETTINGS_KEY, { voice: "", rate: 0.9, hideEn: false });
-  let view = { page: "map" }; // map | level | result
+  // progress 结构：{ comm: {stars,best}, training: {stars,best} }；兼容旧版扁平结构
+  let progressAll = loadJSON(STORE_KEY, {});
+  if (progressAll.stars || progressAll.best) {
+    progressAll = { comm: { stars: progressAll.stars || {}, best: progressAll.best || {} } };
+  }
+  CATEGORIES.forEach(c => { if (!progressAll[c.id]) progressAll[c.id] = { stars: {}, best: {} }; });
+  let settings = loadJSON(SETTINGS_KEY, { voice: "", rate: 0.9, hideEn: false, cat: "" });
+  let catId = CATEGORIES.some(c => c.id === settings.cat) ? settings.cat : CATEGORIES[0].id;
+  let view = { page: "home" }; // home | map | level | result
   let dict = null; // 默写会话状态
 
   function loadJSON(key, fallback) {
@@ -23,19 +29,40 @@
     catch { return fallback; }
   }
   function save() {
-    localStorage.setItem(STORE_KEY, JSON.stringify(progress));
+    localStorage.setItem(STORE_KEY, JSON.stringify(progressAll));
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   }
 
-  const allLevels = [];
-  PHASES.forEach(p => p.levels.forEach(l => allLevels.push({ phase: p, level: l, key: p.id + "-" + l.id })));
-  const TOTAL = allLevels.length;
+  // ---------- 当前大类数据 ----------
+  function cat() { return CATEGORIES.find(c => c.id === catId); }
+  function progress() { return progressAll[catId]; }
+  let allLevels = [];
+  let TOTAL = 0;
+  function rebuildLevels() {
+    allLevels = [];
+    cat().phases.forEach(p => p.levels.forEach(l => allLevels.push({ phase: p, level: l, key: p.id + "-" + l.id })));
+    TOTAL = allLevels.length;
+  }
+  rebuildLevels();
 
   function levelIndex(key) { return allLevels.findIndex(x => x.key === key); }
-  function isUnlocked(i) { return i === 0 || (progress.stars[allLevels[i - 1].key] || 0) >= 1; }
-  function starsOf(key) { return progress.stars[key] || 0; }
+  function isUnlocked(i) { return !cat().locked || i === 0 || (progress().stars[allLevels[i - 1].key] || 0) >= 1; }
+  function starsOf(key) { return progress().stars[key] || 0; }
   function clearedCount() { return allLevels.filter(x => starsOf(x.key) >= 1).length; }
   function totalStars() { return allLevels.reduce((s, x) => s + starsOf(x.key), 0); }
+  function catStats(c) {
+    const p = progressAll[c.id];
+    const levels = c.phases.reduce((s, ph) => s + ph.levels.length, 0);
+    const cleared = c.phases.reduce((s, ph) => s + ph.levels.filter(l => (p.stars[ph.id + "-" + l.id] || 0) >= 1).length, 0);
+    const stars = c.phases.reduce((s, ph) => s + ph.levels.reduce((t, l) => t + (p.stars[ph.id + "-" + l.id] || 0), 0), 0);
+    return { levels, cleared, stars, maxStars: levels * 3 };
+  }
+  function switchCat(id) {
+    catId = id;
+    settings.cat = id;
+    save();
+    rebuildLevels();
+  }
 
   // ---------- 语音 ----------
   const synth = window.speechSynthesis;
@@ -108,17 +135,52 @@
     document.getElementById("progressText").textContent = `🏁 ${clearedCount()} / ${TOTAL} 关`;
   }
 
+  // ---------- 大类选择页 ----------
+  function renderHome() {
+    stopSpeak();
+    view = { page: "home" };
+    let html = `
+      <div class="hero">
+        <h1>🗡️ 英语通关特训</h1>
+        <p>两大学习线路：客户沟通实战 + 技术培训（前后端知识）。<br>
+        每关先「学习听读」再「默写闯关」，进度自动保存在本浏览器。</p>
+      </div>
+      <div class="cat-grid">`;
+    CATEGORIES.forEach(c => {
+      const s = catStats(c);
+      html += `
+        <div class="cat-card" data-cat="${c.id}">
+          <div class="cat-icon">${c.icon}</div>
+          <div class="cat-title">${esc(c.title)}</div>
+          <div class="cat-desc">${esc(c.desc)}</div>
+          <div class="cat-meta">${c.phases.length} 期 · ${s.levels} 关 · ${s.levels * 10} 句</div>
+          <div class="cat-progress">⭐ ${s.stars} / ${s.maxStars} · 🏁 ${s.cleared} / ${s.levels} 关</div>
+          <div class="cat-rule">${c.locked ? "🔒 顺序解锁闯关" : "🔓 全部关卡自由学"}</div>
+        </div>`;
+    });
+    html += `</div>`;
+    $app.innerHTML = html;
+    $app.querySelectorAll(".cat-card").forEach(card => {
+      card.addEventListener("click", () => { switchCat(card.dataset.cat); renderMap(); });
+    });
+    document.getElementById("starTotal").textContent = "⭐ 选择线路";
+    document.getElementById("progressText").textContent = `📚 ${CATEGORIES.length} 大类`;
+    window.scrollTo(0, 0);
+  }
+
   // ---------- 地图页 ----------
   function renderMap() {
     stopSpeak();
     view = { page: "map" };
+    const c = cat();
     let html = `
       <div class="hero">
-        <h1>🗡️ 客户沟通英语 · 通关特训</h1>
-        <p>共 ${PHASES.length} 期 · ${TOTAL} 关 · ${TOTAL * 10} 句。每关先在「学习」中听读，再到「默写」中看中文写英文。<br>
-        默写正确率 ≥60% 通关（⭐），≥80%（⭐⭐），100%（⭐⭐⭐）。通关解锁下一关。</p>
+        <h1>${c.icon} ${esc(c.title)} · 通关特训</h1>
+        <p>共 ${c.phases.length} 期 · ${TOTAL} 关 · ${TOTAL * 10} 句。每关先在「学习」中听读，再到「默写」中看中文写英文。<br>
+        默写正确率 ≥60% 通关（⭐），≥80%（⭐⭐），100%（⭐⭐⭐）。${c.locked ? "通关解锁下一关。" : "全部关卡开放，自由选择学习。"}</p>
+        <button class="ghost-btn home-btn" id="homeBtn">📚 切换大类</button>
       </div>`;
-    PHASES.forEach(p => {
+    c.phases.forEach(p => {
       const phaseStars = p.levels.reduce((s, l) => s + starsOf(p.id + "-" + l.id), 0);
       html += `
       <div class="phase-block">
@@ -134,7 +196,7 @@
         const unlocked = isUnlocked(idx);
         const st = starsOf(key);
         const cls = !unlocked ? "locked" : st >= 1 ? "cleared" : "";
-        const state = !unlocked ? "通过上一关解锁" : st >= 1 ? `最佳：${progress.best[key] || 0}/10 · 点击重刷` : "未通关 · 点击挑战";
+        const state = !unlocked ? "通过上一关解锁" : st >= 1 ? `最佳：${progress().best[key] || 0}/10 · 点击重刷` : "未通关 · 点击挑战";
         html += `
           <div class="level-card ${cls}" data-key="${key}" ${unlocked ? "" : 'data-locked="1"'}>
             <div class="lv-num">关卡 ${idx + 1} / ${TOTAL}</div>
@@ -146,6 +208,7 @@
       html += `</div></div>`;
     });
     $app.innerHTML = html;
+    document.getElementById("homeBtn").addEventListener("click", renderHome);
     $app.querySelectorAll(".level-card").forEach(card => {
       card.addEventListener("click", () => {
         if (card.dataset.locked) { toast("🔒 先通过上一关才能解锁哦"); return; }
@@ -454,8 +517,8 @@
     const stars = correct >= 10 ? 3 : correct >= 8 ? 2 : correct >= 6 ? 1 : 0;
     const prevStars = starsOf(key);
     const improved = stars > prevStars;
-    progress.stars[key] = Math.max(prevStars, stars);
-    progress.best[key] = Math.max(progress.best[key] || 0, correct);
+    progress().stars[key] = Math.max(prevStars, stars);
+    progress().best[key] = Math.max(progress().best[key] || 0, correct);
     save();
     view = { page: "result" };
 
@@ -465,9 +528,9 @@
     const title = stars === 3 ? "满分通关！" : stars >= 1 ? "通关成功！" : "差一点点，再来！";
     let detail = `本关通过 <b style="color:var(--text)">${correct} / 10</b> 句`;
     if (stars >= 1 && improved) detail += ` · 解锁新成就 ${starStr(stars)}`;
-    if (stars >= 1 && hasNext) detail += `<br>已解锁下一关：${esc(allLevels[idx + 1].level.title)}`;
+    if (stars >= 1 && hasNext) detail += `<br>${cat().locked ? "已解锁下一关" : "下一关"}：${esc(allLevels[idx + 1].level.title)}`;
     if (stars === 0) detail += `<br>通过 6 句即可通关，先回学习模式听读一遍吧`;
-    if (clearedCount() === TOTAL) detail += `<br>🎓 恭喜！你已通关全部 ${TOTAL} 关！`;
+    if (clearedCount() === TOTAL) detail += `<br>🎓 恭喜！你已通关「${esc(cat().title)}」全部 ${TOTAL} 关！`;
 
     let wrongHtml = "";
     if (wrongs.length) {
@@ -489,7 +552,7 @@
           <button class="ghost-btn" id="rMap">🗺️ 关卡地图</button>
           <button class="ghost-btn" id="rLearn">📖 复习本关</button>
           <button class="ghost-btn" id="rRetry">🔁 再默写一次</button>
-          ${stars >= 1 && hasNext ? '<button class="big-btn" id="rNext">下一关 →</button>' : ""}
+          ${hasNext && (stars >= 1 || !cat().locked) ? '<button class="big-btn" id="rNext">下一关 →</button>' : ""}
         </div>
       </div>`;
     document.getElementById("rMap").addEventListener("click", renderMap);
@@ -502,7 +565,7 @@
   }
 
   // ---------- 初始化 ----------
-  document.getElementById("brand").addEventListener("click", renderMap);
+  document.getElementById("brand").addEventListener("click", renderHome);
   document.getElementById("rateSelect").value = String(settings.rate);
   document.getElementById("rateSelect").addEventListener("change", e => { settings.rate = parseFloat(e.target.value); save(); });
   document.getElementById("voiceSelect").addEventListener("change", e => { settings.voice = e.target.value; save(); speak("Hello! Let's practice English together.", settings.rate); });
@@ -510,5 +573,5 @@
     loadVoices();
     if (typeof synth.onvoiceschanged !== "undefined") synth.onvoiceschanged = loadVoices;
   }
-  renderMap();
+  renderHome();
 })();
