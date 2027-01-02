@@ -1,6 +1,6 @@
 // 本文件由 scripts/build_web_data.sh 自动生成，请勿手工编辑
 window.CATEGORIES = [
-  { id: "comm", title: "客户沟通英语", icon: "🗡️", desc: "会议、需求、进度、技术讨论、演示交付", locked: true, phases: [
+  { id: "comm", title: "客户沟通英语", icon: "🗡️", desc: "会议、需求、进度、技术讨论、演示交付", locked: false, phases: [
     { id: 1, title: "日常寒暄与会议开场", levels: [
       { id: 1, title: "打招呼与寒暄", sentences: [
         { en: "Good morning! How's it going?", zh: "早上好！最近怎么样？" },

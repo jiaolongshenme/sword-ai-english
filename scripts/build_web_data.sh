@@ -1,6 +1,6 @@
 #!/bin/bash
 # 从两大类 markdown 课件中提取句子，生成网页数据 web/data.js
-#   客户沟通：phase-*.md（5 期，顺序解锁）
+#   客户沟通：phase-*.md（5 期，全部关卡开放）
 #   技术培训：training-*.md（4 期，全部关卡开放）
 # 用法: ./scripts/build_web_data.sh
 
@@ -84,7 +84,7 @@ emit_phases() {
 {
   echo "// 本文件由 scripts/build_web_data.sh 自动生成，请勿手工编辑"
   echo "window.CATEGORIES = ["
-  echo "  { id: \"comm\", title: \"客户沟通英语\", icon: \"🗡️\", desc: \"会议、需求、进度、技术讨论、演示交付\", locked: true, phases: ["
+  echo "  { id: \"comm\", title: \"客户沟通英语\", icon: \"🗡️\", desc: \"会议、需求、进度、技术讨论、演示交付\", locked: false, phases: ["
   emit_phases comm_files comm_titles
   echo "  ] },"
   echo "  { id: \"training\", title: \"技术培训\", icon: \"🎓\", desc: \"软件前后端知识常见语句 · 全部关卡开放\", locked: false, phases: ["
