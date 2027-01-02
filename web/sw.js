@@ -2,7 +2,7 @@
  * 核心页面资源预缓存，离线也能背诵；
  * 页面资源 network-first（保证更新及时），音频等缓存优先。
  */
-const VERSION = "sword-english-v7";
+const VERSION = "sword-english-v8";
 const CORE = ["./", "./index.html", "./styles.css", "./app.js", "./data.js", "./dict.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {

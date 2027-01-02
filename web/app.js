@@ -314,7 +314,7 @@
     let html = `
       <div class="learn-toolbar">
         <button class="ghost-btn" id="toggleHideEn">${settings.hideEn ? "👁 显示英文" : "🙈 隐藏英文"}</button>
-        <span class="learn-tip">${settings.hideEn ? "盲听盲背：看中文说英文，点英文区域可临时查看" : "点单词 ⭐ 收藏生词 · 🔊 朗读 · 🐢 慢速"}</span>
+        <span class="learn-tip">${settings.hideEn ? "盲听盲背：看中文说英文，点英文区域可临时查看" : "点单词直接收藏 · ⭐ 选词收藏模式 · 🔊 朗读"}</span>
       </div>
       <div class="learn-list ${settings.hideEn ? "hide-en" : ""}">`;
     level.sentences.forEach((s, i) => {
@@ -334,7 +334,12 @@
         <div class="actions">
           <button class="icon-btn" data-act="play" data-i="${i}" title="朗读">🔊</button>
           <button class="icon-btn" data-act="slow" data-i="${i}" title="慢速朗读">🐢</button>
-          <button class="icon-btn" data-act="collect" data-i="${i}" title="整句加入生词本">⭐</button>
+          <button class="icon-btn" data-act="collect" data-i="${i}" title="选词收藏：点选想要的词再确认">⭐</button>
+        </div>
+        <div class="collect-bar hidden" id="cb-${i}">
+          <span class="collect-tip">👆 点选要收藏的词（可多选，再点取消）</span>
+          <button class="ghost-btn collect-ok" data-i="${i}">✅ 收藏选中 <span class="collect-n" id="cn-${i}">0</span> 词</button>
+          <button class="ghost-btn collect-cancel" data-i="${i}">取消</button>
         </div>
       </div>`;
     });
@@ -353,7 +358,7 @@
       this.textContent = settings.hideEn ? "👁 显示英文" : "🙈 隐藏英文";
       body.querySelector(".learn-tip").textContent = settings.hideEn
         ? "盲听盲背：看中文说英文，点英文区域可临时查看"
-        : "点单词 ⭐ 收藏生词 · 🔊 朗读 · 🐢 慢速";
+        : "点单词直接收藏 · ⭐ 选词收藏模式 · 🔊 朗读";
       list.querySelectorAll(".sentence-card .en").forEach(el => {
         el.title = settings.hideEn ? "点击显示 / 隐藏英文" : "";
       });
@@ -361,8 +366,16 @@
     list.querySelectorAll(".sentence-card .en").forEach(el => {
       el.addEventListener("click", e => {
         const w = e.target.closest(".w");
+        const card = el.closest(".sentence-card");
+        const i = +card.id.slice(3);
         if (w && !settings.hideEn) {
-          const i = +el.closest(".sentence-card").id.slice(3);
+          // 选词收藏模式：点选/取消选中，不立即入库
+          if (card.classList.contains("collecting")) {
+            if (hasWord(w.dataset.w)) { toast("📓 已在生词本：" + w.dataset.w); return; }
+            w.classList.toggle("picked");
+            document.getElementById("cn-" + i).textContent = card.querySelectorAll(".w.picked").length;
+            return;
+          }
           const word = w.dataset.w;
           if (hasWord(word)) { toast("📓 已在生词本：" + word); return; }
           if (addWord(word, level.sentences[i])) {
@@ -377,14 +390,52 @@
     });
     body.querySelectorAll(".icon-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        const s = level.sentences[+btn.dataset.i];
+        const i = +btn.dataset.i;
+        const s = level.sentences[i];
         if (btn.dataset.act === "collect") {
-          let added = 0;
-          tokenizeSentence(s.en).forEach(t => { if (addWord(t.core, s)) added++; });
-          toast(added ? `⭐ 已收藏本句 ${added} 个生词` : "📓 本句单词都已在生词本");
+          const card = document.getElementById("sc-" + i);
+          const bar = document.getElementById("cb-" + i);
+          const on = card.classList.toggle("collecting");
+          bar.classList.toggle("hidden", !on);
+          btn.classList.toggle("active", on);
+          if (!on) {
+            card.querySelectorAll(".w.picked").forEach(w => w.classList.remove("picked"));
+            document.getElementById("cn-" + i).textContent = "0";
+          }
           return;
         }
         speak(s.en, btn.dataset.act === "slow" ? 0.6 : settings.rate, btn);
+      });
+    });
+    // 选词收藏：确认 / 取消
+    body.querySelectorAll(".collect-ok").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const i = +btn.dataset.i;
+        const card = document.getElementById("sc-" + i);
+        const s = level.sentences[i];
+        const picked = [...card.querySelectorAll(".w.picked")];
+        if (!picked.length) { toast("先点选要收藏的词哦"); return; }
+        let added = 0;
+        picked.forEach(w => {
+          if (addWord(w.dataset.w, s)) { added++; w.classList.add("collected"); }
+          w.classList.remove("picked");
+        });
+        card.classList.remove("collecting");
+        document.getElementById("cb-" + i).classList.add("hidden");
+        card.querySelector('[data-act="collect"]').classList.remove("active");
+        document.getElementById("cn-" + i).textContent = "0";
+        toast(added ? `⭐ 已收藏选中的 ${added} 个词` : "📓 选中的词都已在生词本");
+      });
+    });
+    body.querySelectorAll(".collect-cancel").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const i = +btn.dataset.i;
+        const card = document.getElementById("sc-" + i);
+        card.classList.remove("collecting");
+        card.querySelectorAll(".w.picked").forEach(w => w.classList.remove("picked"));
+        document.getElementById("cb-" + i).classList.add("hidden");
+        card.querySelector('[data-act="collect"]').classList.remove("active");
+        document.getElementById("cn-" + i).textContent = "0";
       });
     });
     document.getElementById("goDict").addEventListener("click", () => openLevel(key, "dict"));

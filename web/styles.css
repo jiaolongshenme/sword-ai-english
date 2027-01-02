@@ -348,6 +348,21 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 80px; }
 .sentence-card .en .w.collected::after { content: "⭐"; font-size: 9px; vertical-align: super; }
 .learn-list.hide-en .sentence-card .en .w { cursor: inherit; }
 .learn-list.hide-en .sentence-card .en .w:hover { background: none; }
+/* 选词收藏模式 */
+.sentence-card.collecting { border-color: var(--accent); flex-wrap: wrap; }
+.sentence-card.collecting .en .w.picked {
+  background: rgba(91, 140, 255, .35); color: #fff;
+  outline: 1px solid var(--accent);
+}
+.icon-btn.active { background: var(--accent); border-color: var(--accent); }
+.collect-bar {
+  width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 2px;
+}
+.collect-tip { font-size: 12px; color: var(--muted); flex: 1; min-width: 140px; }
+.collect-ok { padding: 8px 14px; font-size: 13px; border-color: var(--accent); color: var(--accent); }
+.collect-cancel { padding: 8px 14px; font-size: 13px; }
+.collect-n { font-weight: 700; }
 
 @media (max-width: 640px) {
   /* 顶栏两行紧凑布局，发音选择缩短 */
