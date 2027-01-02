@@ -315,6 +315,40 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 80px; }
 }
 @keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
 
+/* ========== 生词本 ========== */
+.vocab-entry { position: relative; padding: 6px 12px; font-size: 13px; }
+.vocab-count {
+  display: inline-block; min-width: 18px; margin-left: 5px; padding: 1px 5px;
+  background: var(--accent); color: #fff; border-radius: 999px;
+  font-size: 11px; text-align: center;
+}
+.vocab-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+.vocab-list { display: flex; flex-direction: column; gap: 12px; max-width: 860px; margin: 0 auto; }
+.vocab-card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 14px 16px;
+}
+.vocab-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vocab-word { font-size: 18px; font-weight: 700; }
+.vocab-zh { font-size: 14px; color: var(--star); }
+.vocab-zh .muted, .muted { color: var(--muted); font-style: normal; }
+.vocab-cat {
+  margin-left: auto; font-size: 11px; color: var(--muted);
+  background: var(--bg-soft); border: 1px solid var(--line);
+  padding: 3px 10px; border-radius: 999px;
+}
+.vocab-head .icon-btn { width: 36px; height: 36px; font-size: 15px; }
+.vocab-sent { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.vocab-sent .en { display: block; font-size: 14px; line-height: 1.5; }
+.vocab-sent .zh { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+/* 学习页可点选单词 */
+.sentence-card .en .w { cursor: pointer; border-radius: 4px; padding: 0 1px; transition: background .12s; }
+.sentence-card .en .w:hover { background: rgba(91, 140, 255, .22); }
+.sentence-card .en .w.collected { color: var(--star); }
+.sentence-card .en .w.collected::after { content: "⭐"; font-size: 9px; vertical-align: super; }
+.learn-list.hide-en .sentence-card .en .w { cursor: inherit; }
+.learn-list.hide-en .sentence-card .en .w:hover { background: none; }
+
 @media (max-width: 640px) {
   /* 顶栏两行紧凑布局，发音选择缩短 */
   .topbar { gap: 8px 12px; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top)); }
@@ -361,6 +395,12 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 80px; }
   .result-card h2 { font-size: 20px; }
   .result-actions { flex-direction: column; }
   .result-actions .big-btn, .result-actions .ghost-btn { width: 100%; }
+
+  .vocab-entry { padding: 8px 12px; }
+  .vocab-head .icon-btn { width: 42px; height: 42px; }
+  .vocab-cat { margin-left: 0; }
+  .vocab-actions { flex-direction: column; }
+  .vocab-actions .big-btn, .vocab-actions .ghost-btn { width: 100%; margin-top: 0; }
 
   .toast { bottom: calc(20px + env(safe-area-inset-bottom)); width: max-content; max-width: 90vw; }
 }

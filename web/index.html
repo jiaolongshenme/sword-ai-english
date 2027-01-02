@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" type="image/png" href="icon-192.png">
-  <title>英语闯关 · 全栈工程师客户沟通</title>
+  <title>英语闯关 · 客户沟通 + 技术培训</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -23,6 +23,7 @@
       <span id="progressText" class="stat">📚 2 大类</span>
     </div>
     <div class="top-controls">
+      <button class="ghost-btn vocab-entry" id="vocabBtn" title="生词本">📓 生词本<span id="vocabCount" class="vocab-count hidden">0</span></button>
       <label class="voice-label">发音
         <select id="voiceSelect" title="选择朗读发音人"></select>
       </label>
@@ -41,6 +42,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="data.js"></script>
+  <script src="dict.js"></script>
   <script src="app.js"></script>
   <script>
     // PWA：注册 Service Worker（仅 https / localhost 环境）

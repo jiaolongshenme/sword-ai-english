@@ -10,6 +10,7 @@
   const CATEGORIES = window.CATEGORIES;
   const STORE_KEY = "sword-english-progress-v1";
   const SETTINGS_KEY = "sword-english-settings-v1";
+  const VOCAB_KEY = "sword-english-vocab-v1";
   const PASS_LINE = 0.6; // 60% 句子通过即通关
 
   // ---------- 状态 ----------
@@ -31,6 +32,39 @@
   function save() {
     localStorage.setItem(STORE_KEY, JSON.stringify(progressAll));
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(VOCAB_KEY, JSON.stringify(vocab));
+  }
+
+  // ---------- 生词本 ----------
+  let vocab = loadJSON(VOCAB_KEY, { words: {} }); // words[normWord] = {word, zh, en, zhSent, cat, ts}
+  if (!vocab.words) vocab.words = {};
+  const DICT = window.DICT || {};
+  function normWord(w) { return w.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9'-]/g, ""); }
+  function vocabCount() { return Object.keys(vocab.words).length; }
+  function hasWord(w) { return !!vocab.words[normWord(w)]; }
+  function addWord(word, s) {
+    const n = normWord(word);
+    if (!n) return false;
+    if (vocab.words[n]) return false;
+    vocab.words[n] = {
+      word: word,
+      zh: DICT[n] || DICT[word.toLowerCase()] || "",
+      en: s ? s.en : "",
+      zhSent: s ? s.zh : "",
+      cat: catId,
+      ts: Date.now()
+    };
+    save();
+    updateVocabBadge();
+    return true;
+  }
+  function removeWord(n) { delete vocab.words[n]; save(); updateVocabBadge(); }
+  function updateVocabBadge() {
+    const el = document.getElementById("vocabCount");
+    if (!el) return;
+    const n = vocabCount();
+    el.textContent = n;
+    el.classList.toggle("hidden", n === 0);
   }
 
   // ---------- 当前大类数据 ----------
@@ -280,20 +314,27 @@
     let html = `
       <div class="learn-toolbar">
         <button class="ghost-btn" id="toggleHideEn">${settings.hideEn ? "👁 显示英文" : "🙈 隐藏英文"}</button>
-        <span class="learn-tip">${settings.hideEn ? "盲听盲背：看中文说英文，点英文区域可临时查看" : "听读跟读：点 🔊 朗读、🐢 慢速"}</span>
+        <span class="learn-tip">${settings.hideEn ? "盲听盲背：看中文说英文，点英文区域可临时查看" : "点单词 ⭐ 收藏生词 · 🔊 朗读 · 🐢 慢速"}</span>
       </div>
       <div class="learn-list ${settings.hideEn ? "hide-en" : ""}">`;
     level.sentences.forEach((s, i) => {
+      const enHtml = esc(s.en).split(/(\s+)/).map(part => {
+        if (!part.trim()) return part;
+        const core = part.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9'’-]+$/g, "");
+        if (!core) return part;
+        return `<span class="w${hasWord(core) ? " collected" : ""}" data-w="${esc(core)}" title="点击收藏到生词本">${part}</span>`;
+      }).join("");
       html += `
       <div class="sentence-card" id="sc-${i}">
         <div class="idx">${i + 1}</div>
         <div class="texts">
-          <div class="en" title="${settings.hideEn ? "点击显示 / 隐藏英文" : ""}">${esc(s.en)}</div>
+          <div class="en" title="${settings.hideEn ? "点击显示 / 隐藏英文" : ""}">${enHtml}</div>
           <div class="zh">${esc(s.zh)}</div>
         </div>
         <div class="actions">
           <button class="icon-btn" data-act="play" data-i="${i}" title="朗读">🔊</button>
           <button class="icon-btn" data-act="slow" data-i="${i}" title="慢速朗读">🐢</button>
+          <button class="icon-btn" data-act="collect" data-i="${i}" title="整句加入生词本">⭐</button>
         </div>
       </div>`;
     });
@@ -312,19 +353,37 @@
       this.textContent = settings.hideEn ? "👁 显示英文" : "🙈 隐藏英文";
       body.querySelector(".learn-tip").textContent = settings.hideEn
         ? "盲听盲背：看中文说英文，点英文区域可临时查看"
-        : "听读跟读：点 🔊 朗读、🐢 慢速";
+        : "点单词 ⭐ 收藏生词 · 🔊 朗读 · 🐢 慢速";
       list.querySelectorAll(".sentence-card .en").forEach(el => {
         el.title = settings.hideEn ? "点击显示 / 隐藏英文" : "";
       });
     });
     list.querySelectorAll(".sentence-card .en").forEach(el => {
-      el.addEventListener("click", () => {
+      el.addEventListener("click", e => {
+        const w = e.target.closest(".w");
+        if (w && !settings.hideEn) {
+          const i = +el.closest(".sentence-card").id.slice(3);
+          const word = w.dataset.w;
+          if (hasWord(word)) { toast("📓 已在生词本：" + word); return; }
+          if (addWord(word, level.sentences[i])) {
+            w.classList.add("collected");
+            const zh = vocab.words[normWord(word)].zh;
+            toast(`⭐ 已收藏 ${word}${zh ? "（" + zh + "）" : ""}`);
+          }
+          return;
+        }
         if (settings.hideEn) el.classList.toggle("revealed");
       });
     });
     body.querySelectorAll(".icon-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const s = level.sentences[+btn.dataset.i];
+        if (btn.dataset.act === "collect") {
+          let added = 0;
+          tokenizeSentence(s.en).forEach(t => { if (addWord(t.core, s)) added++; });
+          toast(added ? `⭐ 已收藏本句 ${added} 个生词` : "📓 本句单词都已在生词本");
+          return;
+        }
         speak(s.en, btn.dataset.act === "slow" ? 0.6 : settings.rate, btn);
       });
     });
@@ -347,6 +406,104 @@
       };
       next();
     });
+  }
+
+  // ---------- 生词本页 ----------
+  function renderVocab() {
+    stopSpeak();
+    view = { page: "vocab" };
+    const items = Object.entries(vocab.words).sort((a, b) => b[1].ts - a[1].ts);
+    let html = `
+      <div class="hero">
+        <h1>📓 生词本</h1>
+        <p>共 ${items.length} 个生词 · 点单词收藏、默写错词一键入库，这里集中复习。<br>
+        🔊 朗读单词 · 🗑 移除 · 也可用生词所在原句做默写复习。</p>
+        <div class="vocab-actions">
+          <button class="ghost-btn home-btn" id="vBack">← 返回</button>
+          ${items.length ? '<button class="ghost-btn home-btn" id="vPlayAll">▶️ 连续朗读</button>' : ""}
+          ${items.length ? '<button class="big-btn home-btn" id="vDict">✍️ 生词默写复习</button>' : ""}
+        </div>
+      </div>`;
+    if (!items.length) {
+      html += `<div class="result-card"><div class="emoji">📭</div><h2>生词本还是空的</h2>
+        <div class="detail">在学习页点击英文单词即可收藏；<br>默写判分后点「📓 错词入生词本」自动收集错词。</div></div>`;
+    } else {
+      html += '<div class="vocab-list">';
+      items.forEach(([n, v]) => {
+        const catTitle = (CATEGORIES.find(c => c.id === v.cat) || {}).title || "";
+        html += `
+        <div class="vocab-card" data-n="${esc(n)}">
+          <div class="vocab-head">
+            <span class="vocab-word">${esc(v.word)}</span>
+            <span class="vocab-zh">${v.zh ? esc(v.zh) : '<i class="muted">（释义见原句）</i>'}</span>
+            <span class="vocab-cat">${esc(catTitle)}</span>
+            <button class="icon-btn vocab-play" title="朗读单词">🔊</button>
+            <button class="icon-btn vocab-del" title="移出生词本">🗑</button>
+          </div>
+          ${v.en ? `<div class="vocab-sent"><span class="en">${esc(v.en)}</span><span class="zh">${esc(v.zhSent)}</span></div>` : ""}
+        </div>`;
+      });
+      html += "</div>";
+    }
+    $app.innerHTML = html;
+    document.getElementById("vBack").addEventListener("click", renderMap);
+    $app.querySelectorAll(".vocab-card").forEach(card => {
+      const n = card.dataset.n;
+      const v = vocab.words[n];
+      card.querySelector(".vocab-play").addEventListener("click", e => speak(v.word, 0.8, e.currentTarget));
+      card.querySelector(".vocab-del").addEventListener("click", () => {
+        removeWord(n);
+        toast("🗑 已移除 " + v.word);
+        renderVocab();
+      });
+    });
+    const playAll = document.getElementById("vPlayAll");
+    if (playAll) playAll.addEventListener("click", function () {
+      if (this.dataset.playing) { stopSpeak(); delete this.dataset.playing; this.textContent = "▶️ 连续朗读"; return; }
+      this.dataset.playing = "1"; this.textContent = "⏹ 停止朗读";
+      const self = this;
+      const list = Object.values(vocab.words).sort((a, b) => b.ts - a.ts);
+      let i = 0;
+      const next = () => {
+        if (!self.dataset.playing || i >= list.length) { stopSpeak(); delete self.dataset.playing; self.textContent = "▶️ 连续朗读"; return; }
+        const u = new SpeechSynthesisUtterance(list[i].word);
+        u.lang = "en-US"; u.rate = 0.8;
+        const vc = voices.find(x => x.name === settings.voice); if (vc) u.voice = vc;
+        u.onend = () => { i++; setTimeout(next, 800); };
+        u.onerror = () => { delete self.dataset.playing; self.textContent = "▶️ 连续朗读"; };
+        synth.cancel(); synth.speak(u);
+      };
+      next();
+    });
+    const vDict = document.getElementById("vDict");
+    if (vDict) vDict.addEventListener("click", startVocabDict);
+    updateTopStats();
+    window.scrollTo(0, 0);
+  }
+
+  // 生词默写：用生词所在原句做填空练习（不计星级）
+  function startVocabDict() {
+    const seen = {};
+    const sentences = [];
+    Object.values(vocab.words).sort((a, b) => b.ts - a.ts).forEach(v => {
+      if (v.en && !seen[v.en]) { seen[v.en] = 1; sentences.push({ en: v.en, zh: v.zhSent }); }
+    });
+    if (!sentences.length) { toast("生词没有关联原句，无法默写"); return; }
+    const picked = shuffle(sentences).slice(0, 10);
+    dict = { vocab: true, sentences: picked, i: 0, results: [], hinted: false, answered: false, order: picked.map((_, i) => i) };
+    view = { page: "level", key: "__vocab__", mode: "dict" };
+    $app.innerHTML = `
+      <div class="level-top">
+        <button class="back-btn" id="backBtn">← 生词本</button>
+        <div>
+          <div class="level-title">📓 生词默写复习</div>
+          <div class="level-sub">共 ${picked.length} 句 · 不计星级，练熟为止</div>
+        </div>
+      </div>
+      <div id="modeBody"></div>`;
+    document.getElementById("backBtn").addEventListener("click", renderVocab);
+    renderDictQuestion();
+    window.scrollTo(0, 0);
   }
 
   // ----- 默写模式 -----
@@ -389,12 +546,12 @@
   }
 
   function renderDictQuestion() {
-    const { level } = allLevels[levelIndex(dict.key)];
-    const s = level.sentences[dict.order[dict.i]];
+    const sentences = dict.vocab ? dict.sentences : allLevels[levelIndex(dict.key)].level.sentences;
+    const s = sentences[dict.order[dict.i]];
     dict.hinted = false; dict.answered = false;
     dict.tokens = tokenizeSentence(s.en);
     const body = document.getElementById("modeBody");
-    const dots = level.sentences.map((_, i) => {
+    const dots = sentences.map((_, i) => {
       let cls = "";
       if (i < dict.i) cls = dict.results[i].pass ? "pass" : "fail";
       else if (i === dict.i) cls = "current";
@@ -414,7 +571,7 @@
       <div class="dict-wrap">
         <div class="dict-progress">${dots}</div>
         <div class="dict-card">
-          <div class="dict-step">第 ${dict.i + 1} / ${level.sentences.length} 句 · 看中文，按单词填空（共 ${dict.tokens.length} 个单词）</div>
+          <div class="dict-step">第 ${dict.i + 1} / ${sentences.length} 句 · 看中文，按单词填空（共 ${dict.tokens.length} 个单词）</div>
           <div class="dict-zh">${esc(s.zh)}</div>
           <div class="word-line" id="wordLine">${blanks}</div>
           <div class="dict-buttons">
@@ -497,15 +654,24 @@
     const wrongHtml = marks.filter(m => !m.ok).map(m =>
       `<span class="fix-item"><span class="fix-wrong">${esc(m.val || "＿")}</span> → <span class="fix-right">${esc(m.t.core)}</span></span>`
     ).join("");
+    const wrongWords = marks.filter(m => !m.ok);
     result.innerHTML = `
       <div class="verdict ${cls}">${verdict}</div>
       ${wrongHtml ? `<div class="fix-line">${wrongHtml}</div>` : ""}
       <div class="answer-line">正确答案：<b>${esc(s.en)}</b></div>
       <div class="dict-buttons">
         <button class="ghost-btn" id="replayBtn">🔊 再听一遍</button>
-        <button class="submit-btn" id="nextBtn">${dict.i + 1 >= 10 ? "查看战报 🏁" : "下一句 →"}（⏎）</button>
+        ${wrongWords.length ? '<button class="ghost-btn" id="collectWrongBtn">📓 错词入生词本</button>' : ""}
+        <button class="submit-btn" id="nextBtn">${dict.i + 1 >= (dict.vocab ? dict.sentences.length : 10) ? "查看战报 🏁" : "下一句 →"}（⏎）</button>
       </div>`;
     result.classList.remove("hidden");
+    const cwBtn = document.getElementById("collectWrongBtn");
+    if (cwBtn) cwBtn.addEventListener("click", () => {
+      let added = 0;
+      wrongWords.forEach(m => { if (addWord(m.t.core, s)) added++; });
+      toast(added ? `📓 已收藏 ${added} 个错词` : "📓 这些错词都已在生词本");
+      cwBtn.disabled = true;
+    });
     if (!pass && !skipped) {
       const line = document.getElementById("wordLine");
       line.classList.add("shake"); setTimeout(() => line.classList.remove("shake"), 400);
@@ -529,8 +695,8 @@
   function nextQuestion() {
     stopSpeak();
     dict.i++;
-    const { level } = allLevels[levelIndex(dict.key)];
-    if (dict.i >= level.sentences.length) renderResult();
+    const sentences = dict.vocab ? dict.sentences : allLevels[levelIndex(dict.key)].level.sentences;
+    if (dict.i >= sentences.length) { if (dict.vocab) renderVocabResult(); else renderResult(); }
     else renderDictQuestion();
   }
 
@@ -589,9 +755,40 @@
     window.scrollTo(0, 0);
   }
 
+  // 生词默写结算（不计星级）
+  function renderVocabResult() {
+    const total = dict.results.length;
+    const correct = dict.results.filter(r => r.pass).length;
+    view = { page: "result" };
+    const wrongs = dict.results.filter(r => !r.pass);
+    const emoji = correct === total ? "🏆" : correct >= total * 0.6 ? "🎉" : "💪";
+    let wrongHtml = "";
+    if (wrongs.length) {
+      wrongHtml = '<div class="wrong-review">' + wrongs.map(r => `
+        <div class="wr-item">
+          <div class="zh">${esc(r.s.zh)}</div>
+          <div class="en">${esc(r.s.en)}</div>
+        </div>`).join("") + "</div>";
+    }
+    $app.innerHTML = `
+      <div class="result-card">
+        <div class="emoji">${emoji}</div>
+        <h2>生词复习完成！</h2>
+        <div class="detail">本次通过 <b style="color:var(--text)">${correct} / ${total}</b> 句${correct === total ? " · 全部掌握，太棒了！" : " · 错句仍在生词本，继续加油"}</div>
+        ${wrongHtml}
+        <div class="result-actions">
+          <button class="ghost-btn" id="rvBack">📓 回生词本</button>
+          <button class="big-btn" id="rvRetry">🔁 再练一次</button>
+        </div>
+      </div>`;
+    document.getElementById("rvBack").addEventListener("click", renderVocab);
+    document.getElementById("rvRetry").addEventListener("click", startVocabDict);
+    window.scrollTo(0, 0);
+  }
+
   // 键盘 ←/→ 在关卡页切换上一关/下一关（输入时不触发）
   document.addEventListener("keydown", e => {
-    if (view.page !== "level") return;
+    if (view.page !== "level" || view.key === "__vocab__") return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const idx = levelIndex(view.key);
     if (idx < 0) return;
@@ -604,6 +801,8 @@
 
   // ---------- 初始化 ----------
   document.getElementById("brand").addEventListener("click", renderHome);
+  document.getElementById("vocabBtn").addEventListener("click", renderVocab);
+  updateVocabBadge();
   document.getElementById("rateSelect").value = String(settings.rate);
   document.getElementById("rateSelect").addEventListener("change", e => { settings.rate = parseFloat(e.target.value); save(); });
   document.getElementById("voiceSelect").addEventListener("change", e => { settings.voice = e.target.value; save(); speak("Hello! Let's practice English together.", settings.rate); });
